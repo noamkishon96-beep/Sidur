@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>סבב משמרות</title>
-<meta name="claude:search" content="כלי לבניית סבבי משמרות למילואים בטלפון. קובעים יום ושעת התחלה, משך סבב ואורך משמרת, מזינים חיילים ואילוצים, והוא מייצר לוח משמרות רציף שחוצה ימים וחצות, אותו ניתן לערוך ולשתף בזמן אמת עם מפקד נוסף. דומה ללוח שמירות.">
 <style>
 :root{--bg:#f4f5f3;--card:#fff;--tx:#1c2320;--mu:#66706a;--ac:#3b6a4b;--on:#fff;--ac2:#e3eee6;--bd:#dce1dd;--wr:#b3261e;--wb:#fdeceb;--p0:#f8d2d8;--p1:#fde0c5;--p2:#fbf0b5;--p3:#d3efd5;--p4:#d1e5fa;--p5:#e4d7f6;--p6:#f7d6ec;--p7:#d4f0ee;--p8:#e8efc2;--p9:#fbd9c9;--p10:#d9dcf7;--p11:#e6e0d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121613;--card:#1b211d;--tx:#e8ece9;--mu:#9aa49d;--ac:#6fae85;--on:#0f1a13;--ac2:#25342a;--bd:#2d3630;--wr:#ff8a80;--wb:#3a1f1d;--p0:#5b3a42;--p1:#5b4532;--p2:#575130;--p3:#35523b;--p4:#32475f;--p5:#483c63;--p6:#5c3a52;--p7:#2f5352;--p8:#4b5230;--p9:#5c4030;--p10:#3b3f66;--p11:#504a3e}}
@@ -37,10 +36,8 @@ button.dg{background:var(--wb);color:var(--wr)}
 .p{background:var(--ac2);padding:5px 10px;border-radius:14px;font-size:14px}
 .c0{background:var(--p0);color:var(--tx)}.c1{background:var(--p1);color:var(--tx)}.c2{background:var(--p2);color:var(--tx)}.c3{background:var(--p3);color:var(--tx)}.c4{background:var(--p4);color:var(--tx)}.c5{background:var(--p5);color:var(--tx)}.c6{background:var(--p6);color:var(--tx)}.c7{background:var(--p7);color:var(--tx)}.c8{background:var(--p8);color:var(--tx)}.c9{background:var(--p9);color:var(--tx)}.c10{background:var(--p10);color:var(--tx)}.c11{background:var(--p11);color:var(--tx)}
 .p.w{box-shadow:0 0 0 2px var(--wr);font-weight:700}
-.sw{display:inline-block;width:13px;height:13px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;flex:none}
 .cat{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .p.e{background:transparent;color:var(--wr);border:1px dashed var(--wr)}
-.sum{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--bd);font-size:14px}
 .st{width:100%;border-collapse:collapse;font-size:13px}.st th,.st td{padding:6px 4px;text-align:center;border-top:1px solid var(--bd)}.st th{color:var(--mu);font-weight:600;border-top:0}.st td:first-child,.st th:first-child{text-align:start}
 .mu{color:var(--mu);font-size:13px}
 #m{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
@@ -59,6 +56,7 @@ const BL=[['morning','בוקר','06:00–12:00',360,720],['noon','צהריים',
 const LENS=[];for(let m=60;m<=720;m+=30){const h=m/60;LENS.push([m,(h===1?'שעה':h===2?'שעתיים':Number.isInteger(h)?h+' שעות':Math.floor(h)+' וחצי שעות').replace('1 וחצי שעות','שעה וחצי')])}
 const nid=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const nr=n=>({id:nid(),created:Date.now(),name:n,startDay:new Date().getDay(),startMin:480,durD:7,durH:0,len:240,per:1,soldiers:[],table:null,vd:0,view:'day'});
+
 let S=null;
 try{S=JSON.parse(localStorage.getItem('shiftsApp2'))}catch(e){}
 if(!S||!S.rounds||!S.rounds.length)S={rounds:[nr('סבב 1')],cur:0};
@@ -66,20 +64,19 @@ if(!S.cats)S.cats=['מפקדים','לוחמים','נהגים','חובשים','ק
 S.rounds.forEach(r=>r.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1}));
 S.rounds.forEach((r,i)=>{r.id=r.id||nid();r.created=r.created||Date.now()+i});
 S.rounds.forEach(fixCol);
+
 function fixCol(r){const used=r.soldiers.map(s=>s.col).filter(c=>c!=null);r.soldiers.forEach(s=>{if(s.col==null){let c=0;while(used.includes(c)&&c<12)c++;if(c>=12)c=used.length%12;s.col=c;used.push(c)}})}
-let addCat=1;
 let M=null;
 const R=()=>S.rounds[S.cur];
-let DB=null,DBERR=null,live=false,chain={},timers={},migrated=false,pend=false;
 const strip=r=>{const o=Object.assign({},r);delete o.vd;delete o.view;return o};
-const save=()=>{try{localStorage.setItem('shiftsApp2',JSON.stringify(S))}catch(e){}flush(R())};
-function flush(r){if(!DB||!r)return;const id=r.id;clearTimeout(timers[id]);timers[id]=setTimeout(()=>{const x=S.rounds.find(y=>y.id===id);if(!x)return;const data=JSON.parse(JSON.stringify(strip(x)));chain[id]=(chain[id]||Promise.resolve()).then(()=>DB.doc('rounds/'+id).set(data)).then(()=>{if(DBERR){DBERR=null;render()}}).catch(e=>{DBERR=(e&&e.code)||'x';render()})},500)}
+const save=()=>{try{localStorage.setItem('shiftsApp2',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const fmt=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const wd=(r,d)=>(r.startDay+d)%7;
 const dayOf=m=>Math.floor(m/1440);
 const total=r=>Math.max(r.durD*1440+r.durH*60,30);
+
 function ok(r,s,a,e){
   for(let d=dayOf(a);d<=dayOf(e-1);d++){
     if(s.off.includes(wd(r,d)))return false;
@@ -88,7 +85,9 @@ function ok(r,s,a,e){
   }
   return true;
 }
+
 function slots(r){const a=[],end=r.startMin+total(r);for(let t=r.startMin;t<end;t+=r.len)a.push([t,Math.min(t+r.len,end)]);return a}
+
 function gen(){
   const r=R();
   if(!r.soldiers.length){toast('הוסף חיילים קודם');return}
@@ -108,45 +107,117 @@ function gen(){
   r.vd=0;save();render();
   setTimeout(()=>{const x=document.getElementById('res');if(x)x.scrollIntoView({behavior:'smooth'})},50);
 }
+
 function toast(t){M={t:'msg',x:t};modal()}
 function set(k,v){const r=R();r[k]=(k==='name')?v:+v;save();render()}
 function setTime(v){const p=v.split(':');if(p.length<2)return;R().startMin=(+p[0])*60+(+p[1]);save();render()}
 function addRound(){S.rounds.push(nr('סבב '+(S.rounds.length+1)));S.cur=S.rounds.length-1;save();render()}
 function pick(i){S.cur=i;save();render()}
 function delRound(){M={t:'delr'};modal()}
+
 function addSol(){
   const v=document.getElementById('nn').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
   const r=R();
   v.forEach(n=>{if(!r.soldiers.some(s=>s.name===n)){r.soldiers.push({name:n,blocks:[],off:[],cons:[],w:1,col:null});fixCol(r)}});
   save();render();
 }
+
+// קידוד ופענוח לקישור ישיר
 function enc(r){return 'SHIFTS1:'+btoa(unescape(encodeURIComponent(JSON.stringify(strip(r)))))}
-function dec(t){t=t.trim();if(t.indexOf('SHIFTS1:')!==0)throw 0;const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(8)))));if(!o||!Array.isArray(o.soldiers))throw 0;return o}
-function shareRound(){M={t:'share',code:enc(R())};modal()}
+function dec(t){
+  t=t.trim();
+  if(t.includes('#data=')) t=decodeURIComponent(t.split('#data=')[1]);
+  if(t.indexOf('SHIFTS1:')!==0)throw 0;
+  const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(8)))));
+  if(!o||!Array.isArray(o.soldiers))throw 0;
+  return o;
+}
+
+function getShareUrl(){
+  const base=window.location.href.split('#')[0];
+  return base+'#data='+encodeURIComponent(enc(R()));
+}
+
+function shareRound(){M={t:'share',url:getShareUrl(),code:enc(R())};modal()}
 function impRound(){M={t:'imp'};modal()}
-function copyCode(){const t=document.getElementById('code'),c=document.getElementById('cm');t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok){c.textContent='הועתק'}else if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(()=>{c.textContent='הועתק'},()=>{c.textContent='סמן את הקוד והעתק ידנית'})}else c.textContent='סמן את הקוד והעתק ידנית'}
-function sendCode(){navigator.share({text:M.code}).catch(()=>{})}
-function doImp(){let o;try{o=dec(document.getElementById('code').value)}catch(e){document.getElementById('cm').textContent='הקוד לא תקין. ודא שהעתקת את כולו.';return}o.id=nid();o.created=Date.now();o.vd=0;o.view='day';o.name=(o.name||'סבב')+' (יובא)';o.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1;s.blocks=s.blocks||[];s.off=s.off||[]});S.rounds.push(o);fixCol(o);S.cur=S.rounds.length-1;save();closeM()}
+
+function copyUrl(){
+  const t=document.getElementById('shareUrl'),c=document.getElementById('cm');
+  t.select();
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(t.value).then(()=>{c.textContent='הקישור הועתק! שלח אותו בוואטסאפ לקולגה.'},()=>{document.execCommand('copy');c.textContent='הועתק!'});
+  }else{
+    try{document.execCommand('copy');c.textContent='הועתק!'}catch(e){c.textContent='סמן והעתק ידנית'}
+  }
+}
+
+function sendShare(){
+  if(navigator.share){
+    navigator.share({title:'סבב משמרות: '+R().name,text:'הנה לוח המשמרות המעודכן:',url:M.url}).catch(()=>{});
+  }
+}
+
+function loadImportedObj(o, isFromUrl){
+  o.id=nid();o.created=Date.now();o.vd=0;o.view='day';
+  if(!isFromUrl) o.name=(o.name||'סבב')+' (יובא)';
+  o.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1;s.blocks=s.blocks||[];s.off=s.off||[]});
+  S.rounds.push(o);fixCol(o);S.cur=S.rounds.length-1;save();
+}
+
+function doImp(){
+  let o;
+  try{o=dec(document.getElementById('code').value)}catch(e){document.getElementById('cm').textContent='הקוד או הקישור לא תקינים.';return}
+  loadImportedObj(o, false);
+  closeM();
+}
+
+// בדיקה אוטומטית אם נפתח קישור משותף עם נתונים (#data=...)
+(function checkUrlImport(){
+  if(window.location.hash && window.location.hash.startsWith('#data=')){
+    try{
+      const o=dec(window.location.hash);
+      // מניעת טעינה כפולה אם כבר יובא
+      const sig=JSON.stringify(strip(o));
+      const exists=S.rounds.findIndex(r=>JSON.stringify(strip(r))===sig);
+      if(exists>=0){
+        S.cur=exists;
+      }else{
+        loadImportedObj(o, true);
+        setTimeout(()=>toast('הסבב המשותף נטען בהצלחה!'), 200);
+      }
+      // ניקוי ה-Hash מהכתובת כדי שלא ייטען שוב ברענון
+      history.replaceState(null, null, window.location.pathname + window.location.search);
+    }catch(e){}
+  }
+})();
+
 function selSol(i){M={t:'sol',i:i,cd:-1,cf:8,ct:16};modal()}
 function sc(k){R().soldiers[M.i].col=k;save();modal()}
 function qw(i,v){R().soldiers[i].w=+v;save()}
 function sw(v){R().soldiers[M.i].w=+v;save()}
 function addCon(){R().soldiers[M.i].cons.push({d:M.cd,f:M.cf,t:M.ct});save();modal()}
 function delCon(k){R().soldiers[M.i].cons.splice(k,1);save();modal()}
-function renCat(k,v){v=v.trim();if(v){S.cats[k]=v;save();render()}}
+
 function consUI(s){
   const hr=(a,b,v)=>Array.from({length:b-a+1},(_,i)=>a+i).map(n=>'<option value="'+n+'" '+(n===v?'selected':'')+'>'+pad(n%24)+':00</option>').join('');
   return '<p></p><label>אילוץ מדויק: יום ושעות</label><div class="row" style="margin-bottom:4px"><div><select onchange="M.cd=+this.value"><option value="-1" '+(M.cd===-1?'selected':'')+'>כל יום</option>'+DN.map((n,k)=>'<option value="'+k+'" '+(M.cd===k?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div><select onchange="M.cf=+this.value">'+hr(0,23,M.cf)+'</select></div><div><select onchange="M.ct=+this.value">'+hr(1,24,M.ct)+'</select></div></div><div class="mu" style="margin-bottom:8px">יום · משעה · עד שעה (למשל רביעי 08:00–16:00)</div><button style="width:100%" onclick="addCon()">＋ הוסף אילוץ</button><div class="chips" style="margin-top:8px">'+s.cons.map((c,k)=>'<button class="chip on" onclick="delCon('+k+')">'+(c.d<0?'כל יום':DN[c.d])+' '+pad(c.f)+':00–'+pad(c.t%24)+':00 ✕</button>').join('')+'</div>';
 }
+
 function selSlot(i){M={t:'slot',i:i};modal()}
 function closeM(){M=null;document.getElementById('m').classList.remove('o');render()}
 function tog(arr,v){const i=arr.indexOf(v);if(i<0)arr.push(v);else arr.splice(i,1)}
+
 function modal(){
   const el=document.getElementById('m'),sh=document.getElementById('sh'),r=R();
   if((M.t==='sol'&&!r.soldiers[M.i])||(M.t==='slot'&&!(r.table&&r.table[M.i]))){M=null;el.classList.remove('o');return}
   let h='';
-  if(M.t==='share'){h='<h2>שיתוף סבב</h2><p class="mu">העתק את הקוד ושלח למפקדת (וואטסאפ וכו׳). היא תדביק אותו ב״ייבא סבב״ ותקבל עותק של הסבב.</p><textarea id="code" readonly rows="5" style="width:100%;font:12px monospace;direction:ltr;padding:8px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)" onclick="this.select()">'+esc(M.code)+'</textarea><p></p><div class="row"><div><button class="pr" onclick="copyCode()">העתק</button></div>'+(navigator.share?'<div><button class="pr" onclick="sendCode()">שלח…</button></div>':'')+'</div><p class="mu" id="cm"></p><button style="width:100%" onclick="closeM()">סגור</button>'}
-  else if(M.t==='imp'){h='<h2>ייבוא סבב</h2><p class="mu">הדבק כאן את הקוד שקיבלת.</p><textarea id="code" rows="5" style="width:100%;font:12px monospace;direction:ltr;padding:8px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></textarea><p class="mu" id="cm" style="color:var(--wr)"></p><div class="row"><div><button class="pr" onclick="doImp()">ייבא</button></div><div><button class="pr" style="background:var(--ac2);color:var(--tx)" onclick="closeM()">ביטול</button></div></div>'}
+  if(M.t==='share'){
+    h='<h2>שיתוף סבב בקישור ישיר</h2><p class="mu">הקישור הבא מכיל את כל הנתונים והשינויים של הסבב. שלח אותו לקולגה — ברגע שילחץ עליו, הלוח ייפתח אצלו מיד.</p>'+
+    '<input id="shareUrl" readonly value="'+esc(M.url)+'" style="font:12px monospace;direction:ltr;margin-bottom:10px" onclick="this.select()">'+
+    '<div class="row"><div><button class="pr" onclick="copyUrl()">העתק קישור</button></div>'+(navigator.share?'<div><button class="pr" style="background:#2b5439" onclick="sendShare()">שתף לוואטסאפ…</button></div>':'')+'</div>'+
+    '<p class="mu" id="cm" style="color:var(--ac);font-weight:600"></p><button style="width:100%" onclick="closeM()">סגור</button>';
+  }
+  else if(M.t==='imp'){h='<h2>ייבוא סבב</h2><p class="mu">הדבק כאן קוד או קישור שקיבלת.</p><textarea id="code" rows="4" style="width:100%;font:12px monospace;direction:ltr;padding:8px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></textarea><p class="mu" id="cm" style="color:var(--wr)"></p><div class="row"><div><button class="pr" onclick="doImp()">ייבא</button></div><div><button class="pr" style="background:var(--ac2);color:var(--tx)" onclick="closeM()">ביטול</button></div></div>'}
   else if(M.t==='msg'){h='<h2>'+esc(M.x)+'</h2><button class="pr" onclick="closeM()">הבנתי</button>'}
   else if(M.t==='delr'){h='<h2>למחוק את הסבב ״'+esc(r.name)+'״?</h2><div class="row"><div><button class="pr" style="background:var(--wr);color:var(--on)" onclick="doDelR()">מחק</button></div><div><button class="pr" style="background:var(--ac2);color:var(--tx)" onclick="closeM()">ביטול</button></div></div>'}
   else if(M.t==='sol'){
@@ -164,8 +235,9 @@ function modal(){
   }
   sh.innerHTML=h;el.classList.add('o');
 }
+
 function slotLabel(r,x){const d=dayOf(x.s),d2=dayOf(x.e-1);return 'יום '+DN[wd(r,d)]+' '+fmt(x.s)+'–'+fmt(x.e)+(d2>d?' (עד יום '+DN[wd(r,d2)]+')':'')}
-function doDelR(){const dr=S.rounds[S.cur];if(DB&&dr)DB.doc('rounds/'+dr.id).delete().catch(e=>{DBERR=(e&&e.code)||'x'});S.rounds.splice(S.cur,1);if(!S.rounds.length)S.rounds.push(nr('סבב 1'));S.cur=0;save();closeM()}
+function doDelR(){S.rounds.splice(S.cur,1);if(!S.rounds.length)S.rounds.push(nr('סבב 1'));S.cur=0;save();closeM()}
 function renSol(v){const r=R(),s=r.soldiers[M.i];v=v.trim();if(!v||r.soldiers.some((x,i)=>i!==M.i&&x.name===v))return;const o=s.name;s.name=v;if(r.table)r.table.forEach(sl=>{sl.a=sl.a.map(n=>n===o?v:n)});save();modal()}
 function tb(b){tog(R().soldiers[M.i].blocks,b);save();modal()}
 function td(k){tog(R().soldiers[M.i].off,k);save();modal()}
@@ -173,17 +245,20 @@ function delSol(){const r=R(),n=r.soldiers[M.i].name;r.soldiers.splice(M.i,1);if
 function ts(n){n=decodeURIComponent(n);tog(R().table[M.i].a,n);save()}
 function vd(i){R().vd=i;save();render()}
 function vw(v){R().view=v;save();render()}
+
 function cellHTML(r,x){
   const ch=x.a.map(n=>{const s=r.soldiers.find(y=>y.name===n);const bad=s&&!ok(r,s,x.s,x.e);return '<span class="p c'+(s?s.col:0)+' '+(bad?'w':'')+'">'+esc(n)+(bad?' ⚠':'')+'</span>'}).join('');
   return ch+(x.a.length<r.per?'<span class="p e">חסר '+(r.per-x.a.length)+'</span>':'');
 }
+
 function rowHTML(r,i){
   const x=r.table[i],d=dayOf(x.s),d2=dayOf(x.e-1);
   return '<div class="slot"><div class="tm">'+fmt(x.s)+'–'+fmt(x.e)+(d2>d?'<small>עד יום '+DN[wd(r,d2)]+'</small>':'')+'</div><div class="ppl" onclick="selSlot('+i+')">'+cellHTML(r,x)+'<span class="mu">✎</span></div></div>';
 }
+
 function render(){
   const r=R();
-  let h='<h1>סבב משמרות</h1>'+(DBERR?'<div class="card" style="background:var(--wb);color:var(--wr)">'+(DBERR==='invalid_argument'?'אין לך הרשאת עריכה בלוח המשותף. בקש מהבעלים לשתף איתך עם הרשאת עריכה.':'לא ניתן לסנכרן כרגע. השינויים שמורים רק במכשיר הזה.')+'</div>':live?'<p class="mu" style="margin:-6px 4px 10px">🟢 משותף: שינויים של כל המשתמשים מתעדכנים כאן</p>':'');
+  let h='<h1>סבב משמרות</h1>';
   h+='<div class="tabs">'+S.rounds.map((x,i)=>'<button class="'+(i===S.cur?'on':'')+'" onclick="pick('+i+')">'+esc(x.name)+'</button>').join('')+'<button onclick="addRound()">＋ סבב חדש</button></div>';
   const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
   const endAbs=r.startMin+total(r),ed=dayOf(endAbs-1);
@@ -215,30 +290,10 @@ function render(){
     r.table.forEach(x=>x.a.forEach(n=>{if(tot[n]){const t=x.s%1440;tot[n][0]++;tot[n][1]+=x.e-x.s;tot[n][t>=360&&t<720?2:t>=720&&t<1080?3:t>=1080?4:5]++}}));
     h+='<div class="card"><h2>סיכום לפי חייל</h2><div style="overflow-x:auto"><table class="st"><tr><th></th><th>בוקר</th><th>צהריים</th><th>ערב</th><th>לילה</th><th>סה״כ</th><th>שעות</th></tr>'+Object.keys(tot).map(n=>'<tr><td><span class="p c'+(r.soldiers.find(x=>x.name===n)||{col:0}).col+'">'+esc(n)+'</span></td><td>'+tot[n][2]+'</td><td>'+tot[n][3]+'</td><td>'+tot[n][4]+'</td><td>'+tot[n][5]+'</td><td><b>'+tot[n][0]+'</b></td><td>'+(Math.round(tot[n][1]/6)/10)+'</td></tr>').join('')+'</table></div><p class="mu">הסיווג לפי שעת תחילת המשמרת: בוקר 06:00–12:00, צהריים 12:00–18:00, ערב 18:00–24:00, לילה 00:00–06:00.</p></div>';
   }
-  h+='<div class="card"><h2>שיתוף בין מפקדים</h2><p class="mu">שולחים את הסבב כקוד, והמקבלת מייבאת אותו כעותק שלה. אחרי שינויים צריך לשלוח קוד חדש.</p><div class="row"><div><button class="pr" onclick="shareRound()">שתף סבב</button></div><div><button class="pr" style="background:var(--ac2);color:var(--tx)" onclick="impRound()">ייבא סבב</button></div></div></div>';
+  h+='<div class="card"><h2>שיתוף בין מפקדים</h2><p class="mu">שולחים קישור ישיר לסבב המעודכן (בוואטסאפ וכו׳), וברגע שהמקבל פותח אותו הסבב נטען אצלו אוטומטית.</p><div class="row"><div><button class="pr" onclick="shareRound()">שתף סבב בקישור</button></div><div><button class="pr" style="background:var(--ac2);color:var(--tx)" onclick="impRound()">ייבא ידנית</button></div></div></div>';
   document.getElementById('app').innerHTML=h;
 }
 document.getElementById('m').addEventListener('click',e=>{if(e.target.id==='m')closeM()});
-function renderSafe(){if(pend)return;const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName)&&document.getElementById('app').contains(a)){pend=true;setTimeout(()=>{pend=false;renderSafe()},1500);return}render();if(M&&M.t!=='msg')modal()}
-function onRemote(snap){
-  const docs=snap.docs.filter(d=>d.exists).map(d=>JSON.parse(JSON.stringify(d.data())));
-  if(snap.metadata.fromCache&&!docs.length)return;
-  const was=live;live=true;
-  if(!docs.length){
-    if(!migrated){migrated=true;S.rounds.filter(r=>r.soldiers.length||r.table).forEach(r=>flush(r))}
-    renderSafe();return;
-  }
-  docs.sort((a,b)=>(a.created||0)-(b.created||0));
-  const curId=R().id,old={};S.rounds.forEach(r=>old[r.id]=r);
-  const same=docs.length===S.rounds.length&&docs.every((d,i)=>S.rounds[i].id===d.id&&JSON.stringify(strip(S.rounds[i]))===JSON.stringify(d));
-  if(same){if(!was)renderSafe();return}
-  S.rounds=docs.map(d=>{const o=old[d.id];d.vd=o?o.vd:0;d.view=o?o.view:'day';d.soldiers=d.soldiers||[];d.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1});return d});
-  S.rounds.forEach(fixCol);
-  const ci=S.rounds.findIndex(r=>r.id===curId);S.cur=ci<0?0:ci;
-  try{localStorage.setItem('shiftsApp2',JSON.stringify(S))}catch(e){}
-  renderSafe();
-}
-(async()=>{try{if(typeof claude==='undefined')return;DB=await claude.use('db');if(!DB)return;DB.collection('rounds').onSnapshot(onRemote,e=>{DBERR=(e&&e.code)||'x';render()})}catch(e){}})();
 render();
 </script>
 </body>
