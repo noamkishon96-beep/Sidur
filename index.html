@@ -30,7 +30,7 @@ button.dg{background:var(--wb);color:var(--wr)}
 .add{display:flex;gap:8px;margin-bottom:10px}.add button{flex:none}
 .slot{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--bd)}
 .dh{font-weight:700;background:var(--ac2);padding:6px 10px;border-radius:8px;margin:12px 0 2px}
-.tm{font-weight:700;font-variant-numeric:tabular-nums;width:100px;flex:none;font-size:15px}
+.tm{font-weight:700;font-variant-numeric:tabular-nums;width:105px;flex:none;font-size:15px}
 .tm small{display:block;font-weight:400;color:var(--mu);font-size:12px}
 .ppl{flex:1;display:flex;flex-wrap:wrap;gap:5px;min-height:34px;align-items:center;cursor:pointer}
 .p{background:var(--ac2);padding:5px 10px;border-radius:14px;font-size:14px}
@@ -38,6 +38,7 @@ button.dg{background:var(--wb);color:var(--wr)}
 .p.w{box-shadow:0 0 0 2px var(--wr);font-weight:700}
 .cat{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .p.e{background:transparent;color:var(--wr);border:1px dashed var(--wr)}
+.sum{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--bd);font-size:14px}
 .st{width:100%;border-collapse:collapse;font-size:13px}.st th,.st td{padding:6px 4px;text-align:center;border-top:1px solid var(--bd)}.st th{color:var(--mu);font-weight:600;border-top:0}.st td:first-child,.st th:first-child{text-align:start}
 .mu{color:var(--mu);font-size:13px}
 #m{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
@@ -55,13 +56,21 @@ const DN=['ראשון','שני','שלישי','רביעי','חמישי','שישי
 const BL=[['morning','בוקר','06:00–12:00',360,720],['noon','צהריים','12:00–18:00',720,1080],['eve','ערב','18:00–24:00',1080,1440],['night','לילה','00:00–06:00',0,360]];
 const LENS=[];for(let m=60;m<=720;m+=30){const h=m/60;LENS.push([m,(h===1?'שעה':h===2?'שעתיים':Number.isInteger(h)?h+' שעות':Math.floor(h)+' וחצי שעות').replace('1 וחצי שעות','שעה וחצי')])}
 const nid=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const nr=n=>({id:nid(),created:Date.now(),name:n,startDay:new Date().getDay(),startMin:480,durD:7,durH:0,len:240,per:1,soldiers:[],table:null,vd:0,view:'day'});
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nr=n=>({id:nid(),created:Date.now(),name:n,startDate:todayISO(),startDay:new Date().getDay(),startMin:480,durD:7,durH:0,len:240,per:1,soldiers:[],table:null,vd:0,view:'day'});
 
 let S=null;
 try{S=JSON.parse(localStorage.getItem('shiftsApp2'))}catch(e){}
 if(!S||!S.rounds||!S.rounds.length)S={rounds:[nr('סבב 1')],cur:0};
 if(!S.cats)S.cats=['מפקדים','לוחמים','נהגים','חובשים','קשר','אחר'];
-S.rounds.forEach(r=>r.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1}));
+S.rounds.forEach(r=>{
+  r.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1});
+  if(r.startDate===undefined) r.startDate='';
+  if(r.startDate){
+    const p=r.startDate.split('-');
+    if(p.length===3) r.startDay=new Date(+p[0],+p[1]-1,+p[2]).getDay();
+  }
+});
 S.rounds.forEach((r,i)=>{r.id=r.id||nid();r.created=r.created||Date.now()+i});
 S.rounds.forEach(fixCol);
 
@@ -76,6 +85,19 @@ const fmt=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const wd=(r,d)=>(r.startDay+d)%7;
 const dayOf=m=>Math.floor(m/1440);
 const total=r=>Math.max(r.durD*1440+r.durH*60,30);
+
+function dateStr(r,d){
+  if(!r.startDate)return '';
+  const p=r.startDate.split('-');
+  if(p.length!==3)return '';
+  const dt=new Date(+p[0],+p[1]-1,+p[2]+d);
+  return pad(dt.getDate())+'/'+pad(dt.getMonth()+1);
+}
+
+function dayTitle(r,d){
+  const ds=dateStr(r,d);
+  return 'יום '+DN[wd(r,d)]+(ds?' ('+ds+')':'');
+}
 
 function ok(r,s,a,e){
   for(let d=dayOf(a);d<=dayOf(e-1);d++){
@@ -109,7 +131,22 @@ function gen(){
 }
 
 function toast(t){M={t:'msg',x:t};modal()}
-function set(k,v){const r=R();r[k]=(k==='name')?v:+v;save();render()}
+function set(k,v){
+  const r=R();
+  if(k==='startDate'){
+    r.startDate=v;
+    if(v){
+      const p=v.split('-');
+      if(p.length===3) r.startDay=new Date(+p[0],+p[1]-1,+p[2]).getDay();
+    }
+  }else if(k==='startDay'){
+    r.startDay=+v;
+    r.startDate='';
+  }else{
+    r[k]=(k==='name')?v:+v;
+  }
+  save();render();
+}
 function setTime(v){const p=v.split(':');if(p.length<2)return;R().startMin=(+p[0])*60+(+p[1]);save();render()}
 function addRound(){S.rounds.push(nr('סבב '+(S.rounds.length+1)));S.cur=S.rounds.length-1;save();render()}
 function pick(i){S.cur=i;save();render()}
@@ -122,7 +159,6 @@ function addSol(){
   save();render();
 }
 
-// קידוד ופענוח לקישור ישיר
 function enc(r){return 'SHIFTS1:'+btoa(unescape(encodeURIComponent(JSON.stringify(strip(r)))))}
 function dec(t){
   t=t.trim();
@@ -160,6 +196,7 @@ function sendShare(){
 function loadImportedObj(o, isFromUrl){
   o.id=nid();o.created=Date.now();o.vd=0;o.view='day';
   if(!isFromUrl) o.name=(o.name||'סבב')+' (יובא)';
+  if(o.startDate===undefined) o.startDate='';
   o.soldiers.forEach(s=>{s.cons=s.cons||[];s.w=s.w||1;s.blocks=s.blocks||[];s.off=s.off||[]});
   S.rounds.push(o);fixCol(o);S.cur=S.rounds.length-1;save();
 }
@@ -171,12 +208,10 @@ function doImp(){
   closeM();
 }
 
-// בדיקה אוטומטית אם נפתח קישור משותף עם נתונים (#data=...)
 (function checkUrlImport(){
   if(window.location.hash && window.location.hash.startsWith('#data=')){
     try{
       const o=dec(window.location.hash);
-      // מניעת טעינה כפולה אם כבר יובא
       const sig=JSON.stringify(strip(o));
       const exists=S.rounds.findIndex(r=>JSON.stringify(strip(r))===sig);
       if(exists>=0){
@@ -185,7 +220,6 @@ function doImp(){
         loadImportedObj(o, true);
         setTimeout(()=>toast('הסבב המשותף נטען בהצלחה!'), 200);
       }
-      // ניקוי ה-Hash מהכתובת כדי שלא ייטען שוב ברענון
       history.replaceState(null, null, window.location.pathname + window.location.search);
     }catch(e){}
   }
@@ -236,7 +270,10 @@ function modal(){
   sh.innerHTML=h;el.classList.add('o');
 }
 
-function slotLabel(r,x){const d=dayOf(x.s),d2=dayOf(x.e-1);return 'יום '+DN[wd(r,d)]+' '+fmt(x.s)+'–'+fmt(x.e)+(d2>d?' (עד יום '+DN[wd(r,d2)]+')':'')}
+function slotLabel(r,x){
+  const d=dayOf(x.s),d2=dayOf(x.e-1);
+  return dayTitle(r,d)+' '+fmt(x.s)+'–'+fmt(x.e)+(d2>d?' (עד '+dayTitle(r,d2)+')':'');
+}
 function doDelR(){S.rounds.splice(S.cur,1);if(!S.rounds.length)S.rounds.push(nr('סבב 1'));S.cur=0;save();closeM()}
 function renSol(v){const r=R(),s=r.soldiers[M.i];v=v.trim();if(!v||r.soldiers.some((x,i)=>i!==M.i&&x.name===v))return;const o=s.name;s.name=v;if(r.table)r.table.forEach(sl=>{sl.a=sl.a.map(n=>n===o?v:n)});save();modal()}
 function tb(b){tog(R().soldiers[M.i].blocks,b);save();modal()}
@@ -253,7 +290,7 @@ function cellHTML(r,x){
 
 function rowHTML(r,i){
   const x=r.table[i],d=dayOf(x.s),d2=dayOf(x.e-1);
-  return '<div class="slot"><div class="tm">'+fmt(x.s)+'–'+fmt(x.e)+(d2>d?'<small>עד יום '+DN[wd(r,d2)]+'</small>':'')+'</div><div class="ppl" onclick="selSlot('+i+')">'+cellHTML(r,x)+'<span class="mu">✎</span></div></div>';
+  return '<div class="slot"><div class="tm">'+fmt(x.s)+'–'+fmt(x.e)+(d2>d?'<small>עד '+dayTitle(r,d2)+'</small>':'')+'</div><div class="ppl" onclick="selSlot('+i+')">'+cellHTML(r,x)+'<span class="mu">✎</span></div></div>';
 }
 
 function render(){
@@ -263,13 +300,14 @@ function render(){
   const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
   const endAbs=r.startMin+total(r),ed=dayOf(endAbs-1);
   h+='<div class="card"><h2>הגדרות סבב</h2><label>שם הסבב</label><input value="'+esc(r.name)+'" onchange="set(\'name\',this.value)"><p></p>'+
-  '<div class="row"><div><label>יום התחלה</label><select onchange="set(\'startDay\',this.value)">'+DN.map((n,k)=>'<option value="'+k+'" '+(k===r.startDay?'selected':'')+'>'+n+'</option>').join('')+'</select></div>'+
-  '<div><label>שעת התחלה</label><input type="time" value="'+fmt(r.startMin)+'" onchange="setTime(this.value)"></div></div>'+
-  '<div class="row"><div><label>משך הסבב: ימים</label><select onchange="set(\'durD\',this.value)">'+range(0,30).map(n=>'<option '+(n===r.durD?'selected':'')+'>'+n+'</option>').join('')+'</select></div>'+
-  '<div><label>ועוד שעות</label><select onchange="set(\'durH\',this.value)">'+range(0,23).map(n=>'<option '+(n===r.durH?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
-  '<div class="row"><div><label>אורך משמרת</label><select onchange="set(\'len\',this.value)">'+LENS.map(l=>'<option value="'+l[0]+'" '+(l[0]===r.len?'selected':'')+'>'+l[1]+'</option>').join('')+'</select></div>'+
-  '<div><label>חיילים במשמרת</label><select onchange="set(\'per\',this.value)">'+range(1,8).map(n=>'<option '+(n===r.per?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
-  '<p class="mu">הסבב מתחיל ביום '+DN[r.startDay]+' ב-'+fmt(r.startMin)+' ומסתיים ביום '+DN[wd(r,ed)]+' ב-'+fmt(endAbs)+'. המשמרות רציפות וחוצות חצות.</p>'+
+  '<div class="row"><div><label>תאריך התחלה (אופציונלי)</label><input type="date" value="'+esc(r.startDate||'')+'" onchange="set(\'startDate\',this.value)"></div>'+
+  '<div><label>יום התחלה</label><select onchange="set(\'startDay\',this.value)">'+DN.map((n,k)=>'<option value="'+k+'" '+(k===r.startDay?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
+  '<div class="row"><div><label>שעת התחלה</label><input type="time" value="'+fmt(r.startMin)+'" onchange="setTime(this.value)"></div>'+
+  '<div><label>משך הסבב: ימים</label><select onchange="set(\'durD\',this.value)">'+range(0,30).map(n=>'<option '+(n===r.durD?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
+  '<div class="row"><div><label>ועוד שעות</label><select onchange="set(\'durH\',this.value)">'+range(0,23).map(n=>'<option '+(n===r.durH?'selected':'')+'>'+n+'</option>').join('')+'</select></div>'+
+  '<div><label>אורך משמרת</label><select onchange="set(\'len\',this.value)">'+LENS.map(l=>'<option value="'+l[0]+'" '+(l[0]===r.len?'selected':'')+'>'+l[1]+'</option>').join('')+'</select></div></div>'+
+  '<div class="row"><div><label>חיילים במשמרת</label><select onchange="set(\'per\',this.value)">'+range(1,8).map(n=>'<option '+(n===r.per?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div></div></div>'+
+  '<p class="mu">הסבב מתחיל ב'+dayTitle(r,0)+' ב-'+fmt(r.startMin)+' ומסתיים ב'+dayTitle(r,ed)+' ב-'+fmt(endAbs)+'. המשמרות רציפות וחוצות חצות.</p>'+
   '<button class="dg" onclick="delRound()">מחק סבב</button></div>';
   h+='<div class="card"><h2>חיילים ('+r.soldiers.length+')</h2><div class="add"><input id="nn" placeholder="שם, או כמה שמות עם פסיק"><button onclick="addSol()">הוסף</button></div>'+
   (r.soldiers.length?r.soldiers.map((s,i)=>{const n=s.blocks.length+s.off.length+s.cons.length;return '<div class="cat"><button class="chip c'+s.col+'" style="flex:1;text-align:start;font-weight:600" onclick="selSol('+i+')">'+esc(s.name)+(n?'<small>⛔ '+n+'</small>':'')+'</button><select style="width:auto" onchange="qw('+i+',this.value)">'+[[1,'רגיל'],[0.75,'75%'],[0.5,'50%'],[0.25,'25%']].map(o=>'<option value="'+o[0]+'" '+(o[0]===s.w?'selected':'')+'>משמרות: '+o[1]+'</option>').join('')+'</select></div>'}).join('')+'<p class="mu">הבחירה בכל שורה קובעת כמה משמרות החייל יקבל ביחס לאחרים (75% = פחות משמרות). לחיצה על השם פותחת אילוצים וצבע.</p>':'<p class="mu">עדיין אין חיילים בסבב</p>')+'</div>';
@@ -279,11 +317,11 @@ function render(){
     if(r.vd>nd)r.vd=0;
     h+='<div class="card" id="res"><h2>לוח משמרות</h2><div class="tabs"><button class="'+(r.view==='day'?'on':'')+'" onclick="vw(\'day\')">לפי יום</button><button class="'+(r.view==='all'?'on':'')+'" onclick="vw(\'all\')">כל הסבב</button></div>';
     if(r.view==='day'){
-      h+='<div class="tabs">'+range(0,nd).map(d=>'<button class="'+(d===r.vd?'on':'')+'" onclick="vd('+d+')">'+DN[wd(r,d)]+'<br><small>יום '+(d+1)+'</small></button>').join('')+'</div>';
+      h+='<div class="tabs">'+range(0,nd).map(d=>{const ds=dateStr(r,d);return '<button class="'+(d===r.vd?'on':'')+'" onclick="vd('+d+')">'+DN[wd(r,d)]+'<br><small>'+(ds?ds:'יום '+(d+1))+'</small></button>'}).join('')+'</div>';
       r.table.forEach((x,i)=>{if(dayOf(x.s)===r.vd)h+=rowHTML(r,i)});
     }else{
       let cd=-1;
-      r.table.forEach((x,i)=>{const d=dayOf(x.s);if(d!==cd){cd=d;h+='<div class="dh">יום '+DN[wd(r,d)]+' · יום '+(d+1)+'</div>'}h+=rowHTML(r,i)});
+      r.table.forEach((x,i)=>{const d=dayOf(x.s);if(d!==cd){cd=d;h+='<div class="dh">'+dayTitle(r,d)+' · יום '+(d+1)+'</div>'}h+=rowHTML(r,i)});
     }
     h+='<p class="mu">לחץ על משמרת כדי לערוך אותה. ⚠ מסמן שיבוץ בניגוד לאילוץ.</p></div>';
     const tot={};r.soldiers.forEach(s=>tot[s.name]=[0,0,0,0,0,0]);
